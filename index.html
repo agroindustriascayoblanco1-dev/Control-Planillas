@@ -104,35 +104,45 @@ $("runcmp").onclick=()=>{if(!audit){msg("cmpmsg","Primero analiza asistencia.");
 /* Análisis de permisos por finca y categoría */
 let permitAnalysis=null;
 function permitCategory(raw){
- let v=String(raw??"").trim().toUpperCase().replace(/\\s+/g," ");
+ let v=String(raw??"").trim().toUpperCase().replace(/\\s+/g," ").normalize("NFC");
  if(!v)return null;
  if(v==="X")return "Ausencia (X)";
- if(v.includes("PASE DE SALIDA")||v.includes("PASE SALIDA"))return "Pase de salida";
- if(v.includes("PERMISO")&&v.includes("SIN")&&v.includes("SUELDO"))return "Permiso sin sueldo";
- if(v.includes("PERMISO")&&v.includes("CON SUELDO"))return "Permiso con sueldo";
- if(v.includes("VACACION"))return "Vacaciones";
- if(v.includes("INCAPACIDAD"))return "Incapacidad";
- if(v.includes("COMPENSATORIO")||v.includes("DIA COMPENSATORIO"))return "Día compensatorio";
- if(/\\d{1,2}:\\d{2}/.test(v))return null;
- return "Otros registros";
+ if(v==="INCAPACIDAD")return "Incapacidad";
+ if(v==="PASE DE SALIDA")return "Pase de salida";
+ if(v==="PERMISO CON SUELDO")return "Permiso con sueldo";
+ if(v==="PERMISO SIN SUELDO")return "Permiso sin sueldo";
+ if(v==="PERMISO SIN GOCE DE SALARIO NI SÉPTIMO"||v==="PERMISO SIN GOCE DE SALARIO NI SEPTIMO")return "Permiso sin goce de salario ni séptimo";
+ if(v==="VACACIONES GOZADAS")return "Vacaciones gozadas";
+ return null;
 }
 function buildPermitAnalysis(grid){
  let hi=grid.findIndex(r=>r.some(v=>norm(v)==="CODIGO")&&r.some(v=>norm(v)==="NOMBRE"));
- if(hi<1)throw Error("No encontré los encabezados CODIGO y NOMBRE del maestro de asistencia.");
+ if(hi<1)throw Error("No encontré los encabezados CODIGO y NOMBRE del reporte de asistencia.");
  let dateRow=grid[hi-1],dates=[];
- for(let col=7;col<dateRow.length;col+=2){let d=dateISO(dateRow[col]);if(d)dates.push({date:d,col})}
- if(!dates.length)throw Error("No pude identificar las fechas del maestro de asistencia.");
+ for(let col=7;col<dateRow.length;col+=2){
+  let d=dateISO(dateRow[col]);
+  if(d)dates.push({date:d,bioCol:col,appCol:col+1});
+ }
+ if(!dates.length)throw Error("No pude identificar las fechas del reporte.");
  let records=[];
  grid.slice(hi+1).forEach(row=>{
   let code=String(row[4]??"").trim(),name=String(row[5]??"").trim();
-  if(!code&&!name||code.toUpperCase()==="CODIGO")return;
-  let farm=String(row[3]??"").trim()||"Sin finca / área";
-  dates.forEach(({date,col})=>{
-   let raw=String(row[col]??"").trim(),category=permitCategory(raw);
-   if(category)records.push({date,farm,code,name,raw,category});
+  if((!code&&!name)||code.toUpperCase()==="CODIGO")return;
+  let farm=String(row[3]??"").trim()||"Sin departamento";
+  dates.forEach(({date,bioCol,appCol})=>{
+   let bioRaw=String(row[bioCol]??"").trim(),appRaw=String(row[appCol]??"").trim();
+   let bioCat=permitCategory(bioRaw),appCat=permitCategory(appRaw);
+   let cats=[...new Set([bioCat,appCat].filter(Boolean))];
+   cats.forEach(category=>{
+    let sources=[];
+    if(bioCat===category)sources.push("Biométrico");
+    if(appCat===category)sources.push("App");
+    let raw=bioCat===category&&appCat===category?bioRaw:(bioCat===category?bioRaw:appRaw);
+    records.push({date,farm,code,name,raw,category,source:sources.join(" + ")});
+   });
   });
  });
- if(!records.length)throw Error("El archivo se leyó, pero no encontré registros clasificados como permisos, ausencias o incidencias.");
+ if(!records.length)throw Error("El archivo se leyó, pero no se encontraron incidencias reconocidas. Verifica que sea el reporte Biométricos Vs App.");
  return {records,dates:dates.map(x=>x.date),created:new Date().toISOString()};
 }
 function permitBars(rows,labelKey,valueKey){
