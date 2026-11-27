@@ -63,6 +63,7 @@ body:not([data-theme="dark"]) .panel,body:not([data-theme="dark"]) .stat{box-sha
 <div class="panel form"><div class="toolbar"><div><h3>Visualización de resultados</h3><p class="muted">Cambia el tipo de gráfico para comparar los datos.</p></div><select id="permit-chart-type" style="max-width:180px"><option value="bars">Barras</option><option value="donut">Circular</option><option value="list">Listado</option></select></div><div class="cols"><div class="panel form"><h3>Registros por categoría</h3><div id="permit-category-chart"></div></div><div class="panel form"><h3>Registros por finca</h3><div id="permit-farm-chart"></div></div></div></div>
 <div class="panel form" style="margin-top:15px"><div class="toolbar"><div><h3>Detalle por finca y categoría</h3><p class="muted" id="permit-period"></p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn secondary" id="permit-export">Descargar Excel completo</button><button class="btn secondary" id="permit-pdf">Descargar gráficos y reporte PDF</button></div></div><div class="tabletools"><input id="permit-search" placeholder="Buscar finca, categoría o colaborador"></div><div class="scroll"><table><thead><tr><th>Finca / área</th><th>Categoría</th><th>Registros</th><th>Colaboradores</th><th>Participación</th></tr></thead><tbody id="permit-body"></tbody></table></div></div>
 <div class="panel form" style="margin-top:15px"><h3>Colaboradores que registran permisos o incidencias</h3><p class="muted">Agrupación por colaborador: cantidad de registros, categorías y fechas.</p><div class="scroll"><table><thead><tr><th>Código</th><th>Colaborador</th><th>Finca / área</th><th>Total</th><th>Categorías</th><th>Fechas</th></tr></thead><tbody id="permit-employee-body"></tbody></table></div></div>
+<div class="panel form" style="margin-top:15px"><div class="toolbar"><div><h3>Posibles bajas por inasistencias</h3><p class="muted">Identifica colaboradores con 3 inasistencias en la quincena o 2 inasistencias consecutivas.</p></div><span class="tag">Evaluación automática</span></div><div class="stats"><div class="stat"><span>Posibles bajas</span><b id="permit-low-count">0</b><small>Colaboradores que cumplen un criterio</small></div><div class="stat"><span>Inasistencias dominicales excluidas</span><b id="permit-sunday-x">0</b><small>Las X de domingo no cuentan</small></div></div><p class="muted">Se cuentan únicamente las X de HORA BIO en días distintos de domingo. Para consecutividad, los domingos se omiten del calendario: una X el sábado y otra el lunes se consideran consecutivas. Es una alerta para revisión, no una baja ejecutada.</p><div class="scroll"><table><thead><tr><th>Código</th><th>Colaborador</th><th>Finca / área</th><th>Inasistencias válidas</th><th>Consecutivas</th><th>Fechas de inasistencia</th><th>Motivo de alerta</th></tr></thead><tbody id="permit-low-body"></tbody></table></div></div>
 <div class="panel form" style="margin-top:15px"><h3>Detalle de registros detectados</h3><p class="muted">Todos los eventos provienen exclusivamente de HORA BIO.</p><div class="scroll"><table><thead><tr><th>Fecha</th><th>Finca / área</th><th>Código</th><th>Colaborador</th><th>Tipo registrado</th><th>Categoría</th></tr></thead><tbody id="permit-detail-body"></tbody></table></div></div></div></div></section><section class="view" id="v-historial"><div class="section"><div><h2>Historial de auditorías</h2><p>Los registros se conservan en este navegador.</p></div><button class="btn danger" id="clearhist">Borrar todo el historial</button></div><div class="panel form" id="histlist"><div class="empty">Todavía no hay auditorías.</div></div></section><footer>Control-Planillas · Versión 1.0<br><strong>Desarrollado por COA SYSTEM</strong><br>Agroindustrias Cayo Blanco</footer></main></div>
 <dialog id="dlg"><div class="toolbar"><h3>Detalle del colaborador</h3><button class="btn secondary" id="closedlg">Cerrar</button></div><div id="dlgbody"></div></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script>
@@ -161,6 +162,24 @@ function permitFilteredRecords(){
  let from=$("permit-date-from").value,to=$("permit-date-to").value,q=$("permit-search").value.trim().toLowerCase();
  return permitAnalysis.records.filter(x=>(farm==="all"||x.farm===farm)&&(cat==="all"||x.category===cat)&&(emp==="all"||(x.code||x.name)===emp)&&(!from||x.date>=from)&&(!to||x.date<=to)&&(x.farm+" "+x.category+" "+x.name+" "+x.code).toLowerCase().includes(q));
 }
+function permitPossibleLows(){
+ if(!permitAnalysis)return {cases:[],sundayX:0};
+ let farm=$("permit-farm-filter").value,emp=$("permit-employee-filter").value,from=$("permit-date-from").value,to=$("permit-date-to").value,q=$("permit-search").value.trim().toLowerCase();
+ let dates=permitAnalysis.dates.filter(d=>new Date(d+"T00:00:00Z").getUTCDay()!==0).sort();
+ let dayIndex=new Map(dates.map((d,i)=>[d,i])),byPerson=new Map(),sundayX=0;
+ permitAnalysis.records.filter(x=>x.category==="Ausencia (X)"&&(farm==="all"||x.farm===farm)&&(emp==="all"||(x.code||x.name)===emp)&&(!from||x.date>=from)&&(!to||x.date<=to)&&(x.farm+" "+x.name+" "+x.code).toLowerCase().includes(q)).forEach(x=>{
+  if(new Date(x.date+"T00:00:00Z").getUTCDay()===0){sundayX++;return}
+  let k=x.code||x.name,p=byPerson.get(k)||{code:x.code,name:x.name,farm:new Set(),dates:new Set()};p.farm.add(x.farm);p.dates.add(x.date);byPerson.set(k,p);
+ });
+ let cases=[];
+ byPerson.forEach(p=>{
+  let abs=[...p.dates].sort(),idxs=abs.map(d=>dayIndex.get(d)).filter(x=>x!==undefined),streak=0,maxStreak=0,prev=null;
+  idxs.forEach(i=>{streak=prev!==null&&i===prev+1?streak+1:1;maxStreak=Math.max(maxStreak,streak);prev=i});
+  if(abs.length>=3||maxStreak>=2)cases.push({...p,dates:abs,maxStreak,reason:[abs.length>=3?"3 o más inasistencias":"",maxStreak>=2?"2 inasistencias consecutivas":""].filter(Boolean).join(" y ")});
+ });
+ cases.sort((a,b)=>b.dates.length-a.dates.length||b.maxStreak-a.maxStreak||a.name.localeCompare(b.name));
+ return {cases,sundayX};
+}
 function renderPermitAnalysis(){
  if(!permitAnalysis)return;
  let all=permitAnalysis.records;
@@ -188,6 +207,9 @@ function renderPermitAnalysis(){
  let peopleRows=[...personMap.values()].sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name));
  $("permit-employee-body").innerHTML=peopleRows.map(x=>'<tr><td class="code">'+esc(x.code)+'</td><td><b>'+esc(x.name)+'</b></td><td>'+esc([...x.farms].join(", "))+'</td><td>'+x.count+'</td><td>'+esc([...x.categories].join(", "))+'</td><td>'+esc([...x.dates].sort().map(dt).join(", "))+'</td></tr>').join("")||'<tr><td colspan="6" class="empty">No hay colaboradores para los filtros seleccionados.</td></tr>';
  $("permit-detail-body").innerHTML=r.slice().sort((a,b)=>a.date.localeCompare(b.date)||a.farm.localeCompare(b.farm)).map(x=>'<tr><td>'+dt(x.date)+'</td><td>'+esc(x.farm)+'</td><td class="code">'+esc(x.code)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.raw)+'</td><td>'+esc(x.category)+'</td></tr>').join("")||'<tr><td colspan="6" class="empty">No hay registros para mostrar.</td></tr>';
+ let lows=permitPossibleLows();$("permit-low-count").textContent=lows.cases.length;$("permit-sunday-x").textContent=lows.sundayX;
+ $("permit-low-body").innerHTML=lows.cases.map(x=>'<tr><td class="code">'+esc(x.code)+'</td><td><b>'+esc(x.name)+'</b></td><td>'+esc([...x.farm].join(", "))+'</td><td>'+x.dates.length+'</td><td>'+x.maxStreak+'</td><td>'+x.dates.map(dt).join(", ")+'</td><td>'+esc(x.reason)+'</td></tr>').join("")||'<tr><td colspan="7" class="empty">No se identificaron posibles bajas con los filtros seleccionados.</td></tr>';
+
 }
 function permitSvgBars(rows,title){
  let w=760,rowH=34,left=210,top=42,max=Math.max(1,...rows.map(x=>x.count)),height=Math.max(110,top+rows.length*rowH+12);
