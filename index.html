@@ -131,11 +131,26 @@ body:not([data-theme="dark"]) .panel,body:not([data-theme="dark"]) .stat{box-sha
  <div class="grid two"><input id="ben-import" type="file" accept=".xlsx,.xls,.csv"><button class="btn secondary" id="ben-template">Descargar plantilla</button></div><div id="ben-feedback" class="feedback"></div>
 </div>
 <div class="panel form" style="margin-top:14px">
- <div class="section-head"><div><h3>3. Historial de salarios</h3><p class="muted">Agrega aumentos o modificaciones con su fecha de vigencia. Los registros se conservan en este navegador.</p></div><span class="pill" id="ben-count">0 colaboradores</span></div>
+ <div class="section-head"><div><h3>3. Importar planillas quincenales</h3><p class="muted">Carga los archivos originales de nómina. El sistema identifica colaboradores y conceptos por encabezado, aunque cambien de columna. Conserva los importes originales y no suma el total de ingresos ni el total a pagar como base de prestación.</p></div></div>
+ <div class="grid three">
+  <label>Prestación a preparar<select id="ben-payroll-type"><option value="aguinaldo">Aguinaldo · enero a diciembre</option><option value="catorceavo">Décimo cuarto · julio a junio</option></select></label>
+  <label>Fecha de la quincena<input id="ben-payroll-date" type="date"></label>
+  <label>Archivo Excel<input id="ben-payroll-file" type="file" accept=".xlsx,.xls"></label>
+ </div>
+ <div class="actions"><button class="btn primary" id="ben-payroll-import">Importar esta planilla</button><button class="btn secondary" id="ben-payroll-backup">Exportar detalle de planillas</button></div>
+ <div id="ben-payroll-feedback" class="feedback"></div>
+ <div class="stats"><div class="stat"><span>Planillas guardadas</span><b id="ben-payroll-count">0</b></div><div class="stat"><span>Colaboradores identificados</span><b id="ben-payroll-people">0</b></div><div class="stat"><span>Conceptos detectados</span><b id="ben-payroll-concepts">0</b></div><div class="stat"><span>Registros por revisar</span><b id="ben-payroll-review">0</b></div></div>
+ <h4>Clasificación de conceptos por prestación</h4><p class="muted">La clasificación inicial queda en “Pendiente”. Marca cada concepto como computable o excluido únicamente después de validar su naturaleza y el criterio aplicable. La clasificación de aguinaldo y décimo cuarto se guarda por separado.</p>
+ <div class="scroll"><table><thead><tr><th>Concepto de nómina</th><th>Importes encontrados</th><th>Aguinaldo</th><th>Décimo cuarto</th></tr></thead><tbody id="ben-concepts"><tr><td colspan="4" class="empty">Importa una planilla para detectar los conceptos.</td></tr></tbody></table></div>
+ <h4>Planillas cargadas</h4><div class="scroll"><table><thead><tr><th>Fecha</th><th>Nombre del archivo</th><th>Colaboradores</th><th>Conceptos</th><th>Acción</th></tr></thead><tbody id="ben-payroll-list"><tr><td colspan="5" class="empty">Aún no hay planillas importadas.</td></tr></tbody></table></div>
+ <p class="muted">Los archivos se procesan en este navegador. La importación no modifica las planillas originales. Una planilla repetida para la misma fecha se reemplaza para evitar duplicados.</p>
+</div>
+<div class="panel form" style="margin-top:14px">
+ <div class="section-head"><div><h3>4. Historial de salarios</h3><p class="muted">Agrega aumentos o modificaciones con su fecha de vigencia. Los registros se conservan en este navegador.</p></div><span class="pill" id="ben-count">0 colaboradores</span></div>
  <div class="scroll"><table><thead><tr><th>Código</th><th>Colaborador</th><th>Ingreso</th><th>Salarios registrados</th><th>Acciones</th></tr></thead><tbody id="ben-people"><tr><td colspan="5" class="empty">Aún no hay colaboradores registrados.</td></tr></tbody></table></div>
 </div>
 <div class="panel form" style="margin-top:14px">
- <div class="section-head"><div><h3>4. Ajustes manuales autorizados</h3><p class="muted">Los ajustes requieren monto, motivo, responsable que autoriza y fecha. Se muestran por separado para mantener trazabilidad.</p></div></div>
+ <div class="section-head"><div><h3>5. Ajustes manuales autorizados</h3><p class="muted">Los ajustes requieren monto, motivo, responsable que autoriza y fecha. Se muestran por separado para mantener trazabilidad.</p></div></div>
  <div class="grid three">
   <label>Colaborador<select id="ben-adjust-person"><option value="">Selecciona colaborador</option></select></label>
   <label>Tipo de ajuste<select id="ben-adjust-kind"><option value="add">Aumento al cálculo (L)</option><option value="subtract">Reducción / anticipo (L)</option><option value="override">Fijar monto final (L)</option></select></label>
@@ -147,7 +162,7 @@ body:not([data-theme="dark"]) .panel,body:not([data-theme="dark"]) .stat{box-sha
  <div class="actions"><button class="btn secondary" id="ben-adjust-save">Guardar ajuste autorizado</button></div><div id="ben-adjust-feedback" class="feedback"></div>
 </div>
 <div class="panel form" style="margin-top:14px">
- <div class="section-head"><div><h3>5. Calcular prestaciones</h3><p class="muted">Se calcula el promedio ponderado de los salarios ordinarios según sus fechas de vigencia y la proporción del período trabajado. Los ajustes autorizados se aplican después del cálculo base.</p></div><div class="actions"><button class="btn primary" id="ben-calculate">Calcular todos</button></div></div>
+ <div class="section-head"><div><h3>6. Calcular prestaciones</h3><p class="muted">Se calcula el promedio ponderado de los salarios ordinarios según sus fechas de vigencia y la proporción del período trabajado. Los ajustes autorizados se aplican después del cálculo base.</p></div><div class="actions"><button class="btn primary" id="ben-calculate">Calcular todos</button></div></div>
  <div class="stats"><div class="stat"><span>Colaboradores</span><b id="ben-kpi-count">0</b></div><div class="stat"><span>Total base</span><b id="ben-kpi-base">L 0.00</b></div><div class="stat"><span>Ajustes netos</span><b id="ben-kpi-adjust">L 0.00</b></div><div class="stat"><span>Total calculado</span><b id="ben-kpi-total">L 0.00</b></div></div>
  <div class="actions" style="margin:12px 0"><button class="btn secondary" id="ben-export-xlsx">Descargar Excel</button><button class="btn secondary" id="ben-export-print">Imprimir / Guardar PDF</button><button class="btn secondary" id="ben-backup">Respaldar módulo</button><label class="btn secondary" for="ben-restore">Importar respaldo</label><input id="ben-restore" type="file" accept=".json,application/json" hidden></div>
  <div class="scroll"><table><thead><tr><th>Código</th><th>Colaborador</th><th>Promedio mensual</th><th>Días computados</th><th>Proporción</th><th>Base</th><th>Ajustes</th><th>Total</th><th>Detalle</th></tr></thead><tbody id="ben-results"><tr><td colspan="9" class="empty">Registra colaboradores y presiona Calcular todos.</td></tr></tbody></table></div>
@@ -176,6 +191,51 @@ function initAppearance(){const palettes=["forest","ocean","royal","wine","terra
 
 const $=id=>document.getElementById(id),KEY={cal:"cp_cal_v1",hol:"cp_hol_v1",hist:"cp_hist_v1"};let cal=read(KEY.cal,null),hol=read(KEY.hol,[]),audit=null,payRows=null,headers=[],payrollGrand=null,cmpRows=null;
 const BEN_KEY="cp_benefits_v1";let benPeople=read(BEN_KEY,[]),benResults=[];
+const BEN_PAY_KEY="cp_benefit_payrolls_v1",BEN_CLASS_KEY="cp_benefit_concept_class_v1";
+let benPayrolls=read(BEN_PAY_KEY,[]),benConceptClass=read(BEN_CLASS_KEY,{});
+const benNorm=s=>norm(String(s||"").replace(/\\s+/g," ").trim());
+function benConceptStatus(concept,type){return benConceptClass[type+":"+concept]||"review"}
+function benSaveConceptStatus(concept,type,status){benConceptClass[type+":"+concept]=status;store(BEN_CLASS_KEY,benConceptClass);benRenderPayrolls()}
+function benRenderPayrolls(){
+ const concepts=[...new Set(benPayrolls.flatMap(p=>p.concepts||[]))].sort((a,b)=>a.localeCompare(b,"es"));
+ const people=new Set(benPayrolls.flatMap(p=>(p.rows||[]).map(x=>x.code)));
+ const review=concepts.reduce((n,c)=>n+["aguinaldo","catorceavo"].filter(t=>benConceptStatus(c,t)==="review").length,0);
+ $("ben-payroll-count").textContent=benPayrolls.length;$("ben-payroll-people").textContent=people.size;$("ben-payroll-concepts").textContent=concepts.length;$("ben-payroll-review").textContent=review;
+ $("ben-concepts").innerHTML=concepts.map(c=>{let total=benPayrolls.reduce((n,p)=>n+(p.rows||[]).reduce((m,r)=>m+(Number(r.values?.[c])||0),0),0);return '<tr><td><b>'+esc(c)+'</b></td><td>'+benMoney(total)+'</td>'+["aguinaldo","catorceavo"].map(t=>'<td><select data-ben-class="'+esc(c)+'" data-ben-type="'+t+'"><option value="review" '+(benConceptStatus(c,t)==="review"?"selected":"")+'>Pendiente de revisión</option><option value="include" '+(benConceptStatus(c,t)==="include"?"selected":"")+'>Computable</option><option value="exclude" '+(benConceptStatus(c,t)==="exclude"?"selected":"")+'>Excluir</option></select></td>').join("")+'</tr>'}).join("")||'<tr><td colspan="4" class="empty">Importa una planilla para detectar los conceptos.</td></tr>';
+ $("ben-payroll-list").innerHTML=benPayrolls.slice().sort((a,b)=>a.date.localeCompare(b.date)).map((p,i)=>'<tr><td>'+esc(p.date)+'</td><td>'+esc(p.fileName)+'</td><td>'+p.rows.length+'</td><td>'+p.concepts.length+'</td><td><button class="btn danger" data-ben-payroll-delete="'+esc(p.date)+'">Eliminar</button></td></tr>').join("")||'<tr><td colspan="5" class="empty">Aún no hay planillas importadas.</td></tr>';
+}
+$("ben-concepts").addEventListener("change",e=>{let x=e.target.closest("[data-ben-class]");if(x)benSaveConceptStatus(x.dataset.benClass,x.dataset.benType,x.value)});
+$("ben-payroll-list").addEventListener("click",e=>{let b=e.target.closest("[data-ben-payroll-delete]");if(b&&confirm("¿Eliminar la planilla de "+b.dataset.benPayrollDelete+"?")){benPayrolls=benPayrolls.filter(p=>p.date!==b.dataset.benPayrollDelete);store(BEN_PAY_KEY,benPayrolls);benRenderPayrolls()}});
+$("ben-payroll-import").onclick=async()=>{
+ const file=$("ben-payroll-file").files[0],date=$("ben-payroll-date").value;
+ if(!file||!date){msg("ben-payroll-feedback","Selecciona la fecha de la quincena y el archivo Excel.",false);return}
+ try{
+  const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:false}),ws=wb.Sheets[wb.SheetNames[0]],grid=XLSX.utils.sheet_to_json(ws,{header:1,defval:"",raw:true});
+  let hr=-1;for(let i=0;i<Math.min(12,grid.length);i++){let row=grid[i].map(benNorm);if(row.some(x=>x==="CODIGO"||x==="COD")&&row.some(x=>x.includes("NOMBRE"))){hr=i;break}}
+  if(hr<0)throw Error("No se encontró la fila de encabezados con CÓDIGO y NOMBRE.");
+  const headers=grid[hr],sub=grid[hr+1]||[],idx={};headers.forEach((h,i)=>{let label=String(h||"").trim();if(!label&&sub[i])label=String(sub[i]).trim();if(label)idx[i]=label.replace(/\\s+/g," ").trim()});
+  const find=(names)=>Object.keys(idx).find(i=>names.includes(benNorm(idx[i])));
+  const ci=find(["CODIGO","COD"]),ni=find(["NOMBRE COMPLETO","NOMBRE","COLABORADOR"]);
+  if(ci===undefined||ni===undefined)throw Error("No se reconocieron las columnas de código y nombre.");
+  const excluded=["CUENTA BANCARIA","IDENTIDAD","PUESTO","TOTAL INGRESO","TOTAL DEDUCCIONES","TOTAL PAGAR","DEDUCCIONES"];
+  const conceptCols=Object.entries(idx).filter(([i,n])=>Number(i)!==Number(ci)&&Number(i)!==Number(ni)&&!excluded.includes(benNorm(n)));
+  const rows=[];
+  for(let ri=hr+2;ri<grid.length;ri++){
+   const row=grid[ri],code=String(row[ci]||"").trim(),name=String(row[ni]||"").trim();
+   if(!code||!name||!/[A-Za-z0-9]/.test(code)||benNorm(code)==="CODIGO")continue;
+   if(benNorm(name)==="NOMBRE COMPLETO")continue;
+   const values={};for(const [col,label] of conceptCols){let v=row[Number(col)];if(typeof v==="string")v=Number(v.replace(/[,L$ ]/g,""));if(Number.isFinite(Number(v))&&v!==""&&v!==null&&Number(v)!==0)values[label]=(values[label]||0)+Number(v)}
+   rows.push({code,name,values});
+  }
+  if(!rows.length)throw Error("No se encontraron filas de colaboradores debajo de los encabezados.");
+  const concepts=[...new Set(rows.flatMap(r=>Object.keys(r.values)))];
+  benPayrolls=benPayrolls.filter(p=>p.date!==date);benPayrolls.push({date,fileName:file.name,imported:new Date().toISOString(),rows,concepts});
+  store(BEN_PAY_KEY,benPayrolls);benRenderPayrolls();msg("ben-payroll-feedback","Planilla importada: "+rows.length+" colaboradores y "+concepts.length+" conceptos detectados. Los conceptos quedan pendientes de clasificación.",true);
+  $("ben-payroll-file").value="";
+ }catch(err){msg("ben-payroll-feedback","No se pudo importar: "+err.message,false)}
+};
+$("ben-payroll-backup").onclick=()=>{let wb=XLSX.utils.book_new(),detail=[];benPayrolls.forEach(p=>p.rows.forEach(r=>{let o={"Fecha quincena":p.date,"Archivo":p.fileName,"Código":r.code,"Colaborador":r.name};Object.assign(o,r.values);detail.push(o)}));XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(detail),"Detalle planillas");let cls=Object.entries(benConceptClass).map(([k,v])=>({Clasificacion:k,Estado:v}));XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(cls),"Clasificación");XLSX.writeFile(wb,"detalle-planillas-prestaciones.xlsx")};
+
 const benMoney=n=>"L "+Number(n||0).toLocaleString("es-HN",{minimumFractionDigits:2,maximumFractionDigits:2});
 const benDate=s=>s?new Date(s+"T12:00:00"):null;
 const benDays=(a,b)=>Math.max(0,Math.round((benDate(b)-benDate(a))/86400000)+1);
@@ -200,7 +260,7 @@ $("ben-export-print").onclick=()=>{if(!benResults.length)benCalculate();let p=be
 $("ben-backup").onclick=()=>{let blob=new Blob([JSON.stringify({version:1,created:new Date().toISOString(),people:benPeople},null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="respaldo-aguinaldo-catorceavo.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 $("ben-restore").onchange=async e=>{try{let x=JSON.parse(await e.target.files[0].text());if(!Array.isArray(x.people))throw Error("Respaldo inválido.");let added=0;x.people.forEach(p=>{if(!benPeople.some(z=>norm(z.code)===norm(p.code))){benPeople.push(p);added++}});benSave();alert("Respaldo importado. Colaboradores agregados: "+added)}catch(err){alert(err.message)}e.target.value=""};
 $("ben-results").onclick=e=>{let b=e.target.closest("[data-ben-detail]");if(!b)return;let x=benResults.find(z=>norm(z.code)===norm(b.dataset.benDetail));if(!x)return;alert(x.name+" · "+x.code+"\nPromedio mensual: "+benMoney(x.average)+"\nBase: "+benMoney(x.base)+"\nAjustes: "+benMoney(x.adjustments)+"\nTotal: "+benMoney(x.total)+"\n\nHistorial:\n"+x.segments.map(z=>z.from+" a "+z.to+" · "+z.days+" días · "+benMoney(z.salary)).join("\n")+"\n\nAjustes autorizados:\n"+x.adjustmentDetails.map(a=>a.kind+" "+benMoney(a.amount)+" · "+a.reason+" · autorizó "+a.by).join("\n"))};
-$("ben-type").onchange=()=>{benResults=[]};$("ben-year").onchange=()=>{benResults=[]};benRenderPeople();
+$("ben-type").onchange=()=>{benResults=[]};$("ben-year").onchange=()=>{benResults=[]};benRenderPeople();benRenderPayrolls();
 
 function read(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}function store(k,v){localStorage.setItem(k,JSON.stringify(v))}function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}function dt(s){return s?new Date(s+"T12:00:00").toLocaleDateString("es-HN",{day:"2-digit",month:"short",year:"numeric"}):"—"}function msg(id,s,ok){$(id).textContent=s;$(id).className="feedback"+(ok?" ok":"")}
 function view(n){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id==="v-"+n));document.querySelectorAll("[data-view]").forEach(x=>x.classList.toggle("active",x.dataset.view===n));const t={inicio:"Resumen general",colaboradores:"Análisis por colaborador",calendario:"Calendario quincenal",feriados:"Feriados",asistencia:"Análisis de asistencia",comparar:"Comparación de planillas",ihss:"Verificar planilla IHSS",analisisdatos:"Análisis de datos",historial:"Histórico de análisis",prestaciones:"Aguinaldo y catorceavo"};$("title").textContent=t[n];window.scrollTo(0,0)}document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>view(b.dataset.view));document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>view(b.dataset.go));
