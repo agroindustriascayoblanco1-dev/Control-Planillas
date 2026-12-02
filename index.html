@@ -272,7 +272,7 @@ function permitLateArrivals(){
  let farm=$("permit-farm-filter").value,emp=$("permit-employee-filter").value,from=$("permit-date-from").value,to=$("permit-date-to").value,q=$("permit-search").value.trim().toLowerCase(),byPerson=new Map();
  (permitAnalysis.punches||[]).forEach(x=>{
   if((farm!=="all"&&x.farm!==farm)||(emp!=="all"&&(x.code||x.name)!==emp)||(from&&x.date<from)||(to&&x.date>to)||!(x.farm+" "+x.name+" "+x.code).toLowerCase().includes(q))return;
-  let m=String(x.raw||"").match(/(?:^|\\D)(\\d{1,2}):(\\d{2})(?::(\\d{2}))?\\s*[-–]/);if(!m)return;
+  let m=String(x.raw||"").match(/(?:^|\D)(\d{1,2}):(\d{2})(?::(\d{2}))?\s*[-–]/);if(!m)return;
   let hour=Number(m[1]),minute=Number(m[2]),second=Number(m[3]||0),minutes=hour*60+minute;
   if(minutes<=420)return;
   let key=x.code||x.name,p=byPerson.get(key)||{code:x.code,name:x.name,count:0,entries:[]};
