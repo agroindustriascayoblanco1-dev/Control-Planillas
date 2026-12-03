@@ -164,8 +164,8 @@ body{width:100%;max-width:100%;overflow-x:clip}
 <div class="panel form" style="margin-top:15px"><div class="toolbar"><div><h3>Detalle por finca y categoría</h3><p class="muted" id="permit-period"></p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn secondary" id="permit-export">Descargar Excel</button><button class="btn secondary" id="permit-word">Descargar Word</button><button class="btn secondary" id="permit-pdf">Descargar PDF</button></div></div><div class="tabletools"><input id="permit-search" placeholder="Buscar finca, categoría o colaborador"></div><div class="scroll"><table><thead><tr><th>Finca / área</th><th>Categoría</th><th>Registros</th><th>Colaboradores</th><th>Participación</th></tr></thead><tbody id="permit-body"></tbody></table></div></div>
 <div class="panel form" style="margin-top:15px"><h3>Colaboradores que registran permisos o incidencias</h3><p class="muted">Agrupación por colaborador: cantidad de registros, categorías y fechas.</p><div class="scroll"><table><thead><tr><th>Código</th><th>Colaborador</th><th>Finca / área</th><th>Total</th><th>Categorías</th><th>Fechas</th></tr></thead><tbody id="permit-employee-body"></tbody></table></div></div>
 <div class="panel form" id="permit-absence-panel" style="margin-top:15px">
- <div class="toolbar"><div><h3>Reporte de inasistencias según HORA BIO</h3><p class="muted">Toda marca X en HORA BIO se identifica como inasistencia. Si la misma fecha tiene algún dato en HORA APP, se separa para revisión y no se clasifica automáticamente como injustificada.</p></div><span class="tag">Fuente principal: HORA BIO</span></div>
- <div class="stats"><div class="stat"><span>Inasistencias injustificadas</span><b id="permit-absence-unjustified">0</b><small>X en BIO sin dato en APP</small></div><div class="stat"><span>Datos a revisar</span><b id="permit-absence-review">0</b><small>X en BIO con información en APP</small></div><div class="stat"><span>Colaboradores afectados</span><b id="permit-absence-people">0</b><small>En ambas clasificaciones</small></div></div>
+ <div class="toolbar"><div><h3>Reporte de inasistencias según HORA BIO</h3><p class="muted">Toda marca X en HORA BIO de lunes a sábado se identifica como inasistencia. Las X de domingo se excluyen. Si la misma fecha tiene algún dato en HORA APP, se separa para revisión y no se clasifica automáticamente como injustificada.</p></div><span class="tag">Fuente principal: HORA BIO</span></div>
+ <div class="stats"><div class="stat"><span>Inasistencias injustificadas</span><b id="permit-absence-unjustified">0</b><small>X en BIO sin dato en APP</small></div><div class="stat"><span>Datos a revisar</span><b id="permit-absence-review">0</b><small>X en BIO con información en APP</small></div><div class="stat"><span>Colaboradores afectados</span><b id="permit-absence-people">0</b><small>En ambas clasificaciones</small></div><div class="stat"><span>X dominicales excluidas</span><b id="permit-absence-sundays">0</b><small>No se consideran inasistencias</small></div></div>
  <div class="toolbar"><h4>Inasistencias injustificadas</h4><button class="btn secondary" id="permit-absence-export">Exportar reporte Excel</button></div>
  <div class="scroll"><table><thead><tr><th>Fecha</th><th>Finca / área</th><th>Código</th><th>Colaborador</th><th>HORA BIO</th><th>HORA APP</th><th>Clasificación</th></tr></thead><tbody id="permit-absence-unjustified-body"></tbody></table></div>
  <div class="toolbar" style="margin-top:22px"><h4>Datos a revisar · BIO marca X y APP contiene información</h4></div>
@@ -436,14 +436,17 @@ function permitFilteredRecords(){
  return permitAnalysis.records.filter(x=>(farm==="all"||x.farm===farm)&&(cat==="all"||x.category===cat)&&(emp==="all"||(x.code||x.name)===emp)&&(!from||x.date>=from)&&(!to||x.date<=to)&&(x.farm+" "+x.category+" "+x.name+" "+x.code).toLowerCase().includes(q));
 }
 function permitAbsenceAudit(){
- if(!permitAnalysis)return {unjustified:[],review:[]};
+ if(!permitAnalysis)return {unjustified:[],review:[],sundayX:0};
  let farm=$("permit-farm-filter").value,emp=$("permit-employee-filter").value,from=$("permit-date-from").value,to=$("permit-date-to").value,q=$("permit-search").value.trim().toLowerCase();
- let rows=(permitAnalysis.absences||[]).filter(x=>(farm==="all"||x.farm===farm)&&(emp==="all"||(x.code||x.name)===emp)&&(!from||x.date>=from)&&(!to||x.date<=to)&&(x.farm+" "+x.name+" "+x.code).toLowerCase().includes(q)).sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name,"es"));
- return {unjustified:rows.filter(x=>x.status==="unjustified"),review:rows.filter(x=>x.status==="review")};
+ let matches=(permitAnalysis.absences||[]).filter(x=>(farm==="all"||x.farm===farm)&&(emp==="all"||(x.code||x.name)===emp)&&(!from||x.date>=from)&&(!to||x.date<=to)&&(x.farm+" "+x.name+" "+x.code).toLowerCase().includes(q));
+ const isSunday=x=>new Date(x.date+"T00:00:00Z").getUTCDay()===0;
+ let sundayX=matches.filter(isSunday).length;
+ let rows=matches.filter(x=>!isSunday(x)).sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name,"es"));
+ return {unjustified:rows.filter(x=>x.status==="unjustified"),review:rows.filter(x=>x.status==="review"),sundayX};
 }
 function renderPermitAbsenceAudit(){
  let d=permitAbsenceAudit(),people=new Set([...d.unjustified,...d.review].map(x=>x.code||x.name));
- $("permit-absence-unjustified").textContent=d.unjustified.length;$("permit-absence-review").textContent=d.review.length;$("permit-absence-people").textContent=people.size;
+ $("permit-absence-unjustified").textContent=d.unjustified.length;$("permit-absence-review").textContent=d.review.length;$("permit-absence-people").textContent=people.size;$("permit-absence-sundays").textContent=d.sundayX;
  const row=x=>'<tr><td>'+dt(x.date)+'</td><td>'+esc(x.farm)+'</td><td class="code">'+esc(x.code)+'</td><td>'+esc(x.name)+'</td><td><span class="pill bad">'+esc(x.bio)+'</span></td><td>'+esc(x.app||"Sin dato")+'</td><td><span class="pill '+(x.status==="review"?"warn":"bad")+'">'+(x.status==="review"?"Revisar APP":"Sin marca APP")+'</span></td></tr>';
  $("permit-absence-unjustified-body").innerHTML=d.unjustified.map(row).join("")||'<tr><td colspan="7" class="empty">No se encontraron X sin datos en HORA APP con los filtros seleccionados.</td></tr>';
  $("permit-absence-review-body").innerHTML=d.review.map(row).join("")||'<tr><td colspan="7" class="empty">No hay casos con X en HORA BIO y datos en HORA APP.</td></tr>';
