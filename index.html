@@ -172,6 +172,12 @@ body{width:100%;max-width:100%;overflow-x:clip}
  <div class="scroll"><table><thead><tr><th>Fecha</th><th>Finca / área</th><th>Código</th><th>Colaborador</th><th>HORA BIO</th><th>HORA APP</th><th>Motivo</th></tr></thead><tbody id="permit-absence-review-body"></tbody></table></div>
  <p class="muted">La clasificación “injustificada” se genera cuando no hay datos ni en HORA BIO ni en HORA APP. Si BIO tiene X y APP contiene un horario u otro registro real (distinto de X), el caso queda pendiente de revisión. Esta alerta no sustituye la comprobación de permisos, incapacidades, vacaciones u otros justificantes externos.</p>
 </div>
+<div class="panel form" style="margin-top:15px">
+ <div class="toolbar"><div><h3>Reporte de marcas iguales o incompletas · HORA BIO</h3><p class="muted">Identifica colaboradores y fechas con entrada/salida iguales o con una de las dos marcas faltantes, para gestionar la corrección de asistencia.</p></div><button class="btn secondary" id="permit-mark-export">Exportar reporte Excel</button></div>
+ <div class="stats"><div class="stat"><span>Entrada y salida iguales</span><b id="permit-mark-same">0</b><small>Misma hora o diferencia de hasta 5 minutos</small></div><div class="stat"><span>Sin hora de entrada</span><b id="permit-mark-entry">0</b><small>Falta la primera marca</small></div><div class="stat"><span>Sin hora de salida</span><b id="permit-mark-exit">0</b><small>Falta la segunda marca</small></div><div class="stat"><span>Total por revisar</span><b id="permit-mark-total">0</b><small>Según filtros seleccionados</small></div></div>
+ <div class="scroll"><table><thead><tr><th>Fecha</th><th>Finca / área</th><th>Código</th><th>Colaborador</th><th>Marca HORA BIO</th><th>Incidencia detectada</th></tr></thead><tbody id="permit-mark-body"></tbody></table></div>
+ <p class="muted" id="permit-mark-note">El reporte utiliza las marcas de HORA BIO del mismo archivo cargado.</p>
+</div>
 <div class="panel form" style="margin-top:15px"><div class="toolbar"><div><h3>Posibles bajas por inasistencias</h3><p class="muted">Identifica colaboradores con 3 inasistencias en la quincena o 2 inasistencias consecutivas.</p></div><span class="tag">Evaluación automática</span></div><div class="stats"><div class="stat"><span>Posibles bajas</span><b id="permit-low-count">0</b><small>Colaboradores que cumplen un criterio</small></div><div class="stat"><span>Inasistencias dominicales excluidas</span><b id="permit-sunday-x">0</b><small>Las X de domingo no cuentan</small></div></div><p class="muted">Se cuentan únicamente las X de HORA BIO en días distintos de domingo. Para consecutividad, los domingos se omiten del calendario: una X el sábado y otra el lunes se consideran consecutivas. Es una alerta para revisión, no una baja ejecutada.</p><div class="scroll"><table><thead><tr><th>Colaborador</th><th>Finca / área</th><th>Inasistencias</th><th>Consecutivas</th><th>Detalle</th></tr></thead><tbody id="permit-low-body"></tbody></table></div></div>
 <div class="panel form" style="margin-top:15px"><div class="toolbar"><div><h3>Reporte de llegadas tardías</h3><p class="muted">Colaboradores con ingreso después de las 07:00 a. m., sin límite de hora de salida.</p></div><span class="tag">HORA BIO</span></div><div class="summary"><div><b id="permit-late-people">0</b><small>Personas con llegadas tardías</small></div><div><b id="permit-late-total">0</b><small>Ingresos tardíos registrados</small></div></div><div class="scroll"><table><thead><tr><th>Colaborador</th><th>Frecuencia</th><th>Motivo de inclusión</th><th>Fechas y horas</th></tr></thead><tbody id="permit-late-body"><tr><td colspan="3" class="empty">Carga el reporte HORA BIO para identificar llegadas tardías.</td></tr></tbody></table></div></div>
 <div class="panel form" style="margin-top:15px"><h3>Detalle de registros detectados</h3><p class="muted">Todos los eventos provienen exclusivamente de HORA BIO.</p><div class="scroll"><table><thead><tr><th>Fecha</th><th>Finca / área</th><th>Código</th><th>Colaborador</th><th>Tipo registrado</th><th>Categoría</th></tr></thead><tbody id="permit-detail-body"></tbody></table></div></div></div></div></section><footer>Control-Planillas · Versión 1.0<br><strong>Desarrollado por COA SYSTEM</strong><br>Agroindustrias Cayo Blanco</footer></main></div>
@@ -398,7 +404,7 @@ function buildPermitAnalysis(grid){
  let dateRow=grid[hi-1],dates=[];
  for(let col=7;col<dateRow.length;col+=2){let d=dateISO(dateRow[col]);if(d)dates.push({date:d,col})}
  if(!dates.length)throw Error("No pude identificar las fechas del reporte.");
- let records=[],punches=[],absences=[];
+ let records=[],punches=[],absences=[],markIssues=[];
  grid.slice(hi+1).forEach(row=>{
   let code=String(row[4]??"").trim(),name=String(row[5]??"").trim();
   if((!code&&!name)||code.toUpperCase()==="CODIGO")return;
@@ -406,12 +412,45 @@ function buildPermitAnalysis(grid){
   dates.forEach(({date,col})=>{
    let raw=String(row[col]??"").trim(),appRaw=String(row[col+1]??"").trim(),category=permitCategory(raw);
    if(raw)punches.push({date,farm,code,name,raw,appRaw});
+   const markIssue=classifyMarkIssue(raw);if(markIssue)markIssues.push({date,farm,code,name,bio:raw,app:appRaw,issue:markIssue});
    if(!raw||raw.toUpperCase()==="X")absences.push({date,farm,code,name,bio:raw||"Sin marca",app:appRaw,status:(appRaw&&appRaw.toUpperCase()!=="X")?"review":"unjustified"});
    if(category)records.push({date,farm,code,name,raw,category,source:"HORA BIO"});
   });
  });
  if(!records.length&&!punches.length)throw Error("No se encontraron registros en las columnas HORA BIO.");
- return {records,punches,absences,dates:dates.map(x=>x.date),created:new Date().toISOString()};
+ return {records,punches,absences,markIssues,dates:dates.map(x=>x.date),created:new Date().toISOString()};
+}
+function classifyMarkIssue(raw){
+ let s=String(raw??"").trim();if(!s||s.toUpperCase()==="X")return "";
+ const time="(\\d{1,2}:\\d{2}(?::\\d{2})?)";
+ const pair=new RegExp("^\\s*("+time+")?\\s*[-–]\\s*("+time+")?\\s*$").exec(s);
+ if(pair){
+  const entry=pair[1]||"",exit=pair[3]||"";
+  if(!entry)return "Falta hora de entrada";
+  if(!exit)return "Falta hora de salida";
+  const sec=v=>{let a=v.split(":").map(Number);return a[0]*3600+a[1]*60+(a[2]||0)};
+  if(Math.abs(sec(entry)-sec(exit))<=300)return "Entrada y salida con la misma hora (diferencia ≤ 5 minutos)";
+  return "";
+ }
+ const times=s.match(/\\d{1,2}:\\d{2}(?::\\d{2})?/g)||[];
+ if(times.length===1)return "Registro incompleto: solo aparece una hora; confirmar si es entrada o salida";
+ return "";
+}
+function permitMarkIssueRows(){
+ if(!permitAnalysis)return [];
+ let farm=$("permit-farm-filter").value,emp=$("permit-employee-filter").value,from=$("permit-date-from").value,to=$("permit-date-to").value,q=$("permit-search").value.trim().toLowerCase();
+ return (permitAnalysis.markIssues||[]).filter(x=>(farm==="all"||x.farm===farm)&&(emp==="all"||(x.code||x.name)===emp)&&(!from||x.date>=from)&&(!to||x.date<=to)&&(x.farm+" "+x.name+" "+x.code).toLowerCase().includes(q)).sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name,"es"));
+}
+function renderPermitMarkIssues(){
+ let rows=permitMarkIssueRows(),same=rows.filter(x=>x.issue.startsWith("Entrada y salida")).length,missingIn=rows.filter(x=>x.issue==="Falta hora de entrada").length,missingOut=rows.filter(x=>x.issue==="Falta hora de salida").length,other=rows.length-same-missingIn-missingOut;
+ $("permit-mark-same").textContent=same;$("permit-mark-entry").textContent=missingIn;$("permit-mark-exit").textContent=missingOut;$("permit-mark-total").textContent=rows.length;
+ $("permit-mark-body").innerHTML=rows.map(x=>'<tr><td>'+dt(x.date)+'</td><td>'+esc(x.farm)+'</td><td class="code">'+esc(x.code)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.bio)+'</td><td>'+esc(x.issue)+'</td></tr>').join("")||'<tr><td colspan="6" class="empty">No se encontraron marcas iguales o incompletas con los filtros seleccionados.</td></tr>';
+ $("permit-mark-note").textContent=other?other+" registro(s) contienen una sola hora sin indicar si corresponde a entrada o salida.":"El reporte utiliza las marcas de HORA BIO del mismo archivo cargado.";
+}
+function exportPermitMarkIssues(){
+ let rows=permitMarkIssueRows();if(!rows.length){alert("No hay incidencias para exportar con los filtros seleccionados.");return}
+ let data=rows.map(x=>({"Fecha":x.date,"Finca / área":x.farm,"Código":x.code,"Colaborador":x.name,"HORA BIO":x.bio,"HORA APP":x.app,"Incidencia":x.issue}));
+ let ws=XLSX.utils.json_to_sheet(data),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Marcas por revisar");XLSX.writeFile(wb,"reporte-marcas-incompletas.xlsx");
 }
 function permitBars(rows,labelKey,valueKey){
  if(!rows.length)return '<div class="permit-empty">No hay datos para mostrar.</div>';
@@ -522,6 +561,7 @@ function renderPermitAnalysis(){
  let lows=permitPossibleLows();$("permit-low-count").textContent=lows.cases.length;$("permit-sunday-x").textContent=lows.sundayX;
  $("permit-low-body").innerHTML=lows.cases.map((x,i)=>'<tr class="low-person-row"><td><button type="button" class="low-person-name" data-low-toggle="low-detail-'+i+'" aria-expanded="false">'+esc(x.name)+'</button><small class="low-person-code">Código: '+esc(x.code||"—")+'</small></td><td>'+esc([...x.farm].join(", "))+'</td><td><span class="pill warn">'+x.dates.length+' día(s)</span></td><td>'+x.maxStreak+' día(s)</td><td><button type="button" class="btn secondary" data-low-toggle="low-detail-'+i+'" aria-expanded="false">Ver detalles</button></td></tr><tr id="low-detail-'+i+'" class="low-detail-row" hidden><td colspan="5"><div class="low-detail-card"><div><b>Motivo de alerta</b><p>'+esc(x.reason)+'</p></div><div><b>Fechas de inasistencia</b><ol class="low-date-list">'+x.dates.map(d=>'<li>'+dt(d)+'</li>').join("")+'</ol></div></div></td></tr>').join("")||'<tr><td colspan="5" class="empty">No se identificaron posibles bajas con los filtros seleccionados.</td></tr>';
  renderPermitAbsenceAudit();
+ renderPermitMarkIssues();
  renderPermitLateArrivals();
 
 }
@@ -598,6 +638,7 @@ $("permit-search").oninput=()=>permitAnalysis&&renderPermitAnalysis();
 $("permit-clear-filters").onclick=()=>{["permit-farm-filter","permit-filter","permit-employee-filter"].forEach(id=>$(id).value="all");["permit-date-from","permit-date-to"].forEach(id=>$(id).value="");$("permit-search").value="";renderPermitAnalysis()};
 $("permit-export").onclick=()=>permitAnalysis&&exportPermitExcel();
 $("permit-absence-export").onclick=()=>permitAnalysis&&exportPermitExcel();
+$("permit-mark-export").onclick=()=>permitAnalysis&&exportPermitMarkIssues();
 $("permit-word").onclick=()=>permitAnalysis&&downloadPermitWord();
 $("permit-pdf").onclick=()=>permitAnalysis&&exportPermitPdf();
 /* Verificación documental del IHSS: la identidad es la llave de comparación */
